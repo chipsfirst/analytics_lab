@@ -3,7 +3,8 @@ const { test, expect } = require("@playwright/test");
 test("главная и версия", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator("#appVersion")).toHaveText(/^0\.\d+\.\d+$/);
-  await expect(page.locator(".home-action.primary")).toBeVisible();
+  await expect(page.locator('a[href="#/start"]').first()).toBeVisible();
+  await expect(page.locator(".home-actions")).toBeVisible();
 });
 
 test("тест: ответ и следующий вопрос", async ({ page }) => {

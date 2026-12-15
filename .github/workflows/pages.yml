@@ -30,6 +30,8 @@ jobs:
         run: node selftest.js
       - name: Установить smoke-зависимости
         run: npm ci --no-audit --no-fund
+      - name: Установить Chromium для Playwright
+        run: npx playwright install --with-deps chromium
       - name: Smoke-тест интеракций
         run: npm run smoke
 
