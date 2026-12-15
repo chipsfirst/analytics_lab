@@ -52,6 +52,20 @@
     var d = (lo + hi) / 2;
     return { ok: true, d: d, p2: p1 + d };
   }
+  function normCdf(x) {
+    var t = 1 / (1 + 0.2316419 * Math.abs(x));
+    var d = 0.3989422804014327 * Math.exp(-x * x / 2);
+    var p = d * t * (0.31938153 + t * (-0.356563782 + t * (1.781477937 + t * (-1.821255978 + t * 1.330274429))));
+    return x >= 0 ? 1 - p : p;
+  }
+  function twoPropP(c1, n1, c2, n2) {
+    if (!(n1 > 0 && n2 > 0 && c1 >= 0 && c2 >= 0 && c1 <= n1 && c2 <= n2)) return null;
+    var p1 = c1 / n1, p2 = c2 / n2, p = (c1 + c2) / (n1 + n2);
+    var se = Math.sqrt(p * (1 - p) * (1 / n1 + 1 / n2));
+    if (!(se > 0)) return { z: 0, p: 1, se: 0 };
+    var z = (p2 - p1) / se;
+    return { z: z, p: 2 * (1 - normCdf(Math.abs(z))), se: se };
+  }
   function calcPage() {
     function field(id, label, value, step) {
       return '<label>' + label + '<input id="' + id + '" type="number" inputmode="decimal" step="' + (step || "any") + '" value="' + value + '"></label>';
@@ -218,5 +232,5 @@
     sample(); mde(); duration(); interval(); unit(); roas(); cpa(); diff(); nps();
   }
 
-  window.CALC = { page: calcPage, bind: bindCalc, size: size, wilson: wilson, mdeSolve: mdeSolve };
+  window.CALC = { page: calcPage, bind: bindCalc, size: size, wilson: wilson, mdeSolve: mdeSolve, twoPropP: twoPropP };
 })();

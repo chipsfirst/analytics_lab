@@ -2,7 +2,7 @@
 (function () {
   "use strict";
   var LAB = window.LAB;
-  function esc(s) { return LAB.esc(s); }
+  function esc(s) { return LAB && LAB.esc ? LAB.esc(s) : String(s); }
   function topicIds() { var order = window.TOPIC_ORDER || Object.keys(window.TOPICS); return order.filter(function (id) { return !!window.TOPICS[id]; }).concat(Object.keys(window.TOPICS).filter(function (id) { return order.indexOf(id) < 0; })); }
   function resumeTarget() {
     var ids = topicIds(), all = [], l = window.PROGRESS.last(), lastIdx = -1;
@@ -60,8 +60,21 @@
     return many;
   }
 
+  function isFresh() {
+    if (!window.PROGRESS) return true;
+    var s = window.PROGRESS.summary(window.TOPICS);
+    var m = window.PROGRESS.miniStats();
+    return !s.chapters && !s.quizTotal && !(m && m.total);
+  }
+
   function nextStepBlock() {
     if (!window.LEARNING) return "";
+    if (isFresh()) {
+      return '<section class="learning-next card"><p class="meta">Старт</p>' +
+        '<h2>Начать с нуля · 15 минут</h2>' +
+        '<p>Короткая глава → одна задача → разбор. Без выбора из 254 глав.</p>' +
+        '<a class="btn primary" href="#/start">Начать с нуля · 15 минут &rarr;</a></section>';
+    }
     var n = window.LEARNING.nextStep();
     return '<section class="learning-next card"><p class="meta">' + esc(n.kind) + "</p>" +
       "<h2>" + esc(n.title) + "</h2><p>" + esc(n.text) + "</p>" +
@@ -101,7 +114,7 @@
       "Короткая теория, тесты и тренажёры. Прогресс хранится в браузере.</p>" +
       nextStepBlock() +
       '<div class="home-actions">' +
-      '<a class="home-action primary" href="#/textbook"><b>Учебник</b><span>Все разделы и главы</span></a>' +
+      '<a class="home-action" href="#/textbook"><b>Учебник</b><span>Все разделы и главы</span></a>' +
       '<a class="home-action" href="#/path"><b>Маршрут обучения</b><span>Семь треков под цель</span></a>' +
       '<a class="home-action" href="#/trainer"><b>Тренажёры</b><span>Задачи с автопроверкой</span></a>' +
       "</div>" +
@@ -112,5 +125,41 @@
       "</div>";
   }
 
-  window.HOME_PAGE = { page: home };
+  function startState() {
+    var read = !!(window.PROGRESS && window.PROGRESS.isRead && window.PROGRESS.isRead("analytics", 0));
+    var trained = false;
+    if (window.LEARNING && window.LEARNING.recent) {
+      trained = window.LEARNING.recent(80).some(function (e) {
+        return e && e.type === "trainer" && e.topic === "analytics";
+      });
+    }
+    return { read: read, trained: trained };
+  }
+
+  function start() {
+    var first = window.TOPICS && window.TOPICS.analytics && window.TOPICS.analytics.chapters[0];
+    var firstTitle = first ? first.title : "Что такое аналитика";
+    var state = startState();
+    var complete = state.read && state.trained;
+    return '<p><a href="#/">← На главную</a></p>' +
+      '<div class="hero"><h1>Начать с нуля · 15 минут</h1>' +
+      '<p class="lead">Короткий маршрут для первого знакомства: одна глава, одна задача и разбор. Без выбора из 254 глав.</p></div>' +
+      '<div class="grid">' +
+      '<section class="card"><p class="meta">' + (state.read ? "Готово" : "5 минут") + '</p><h2>1. Короткая глава</h2>' +
+      '<p>Прочитайте одну главу: «' + esc(firstTitle) + '». Главное — понять, чем аналитик отличается от «калькулятора».</p>' +
+      '<a class="btn' + (state.read ? "" : " primary") + '" href="#/theory/analytics/0">' +
+      (state.read ? "Открыть ещё раз" : "Открыть главу") + '</a></section>' +
+      '<section class="card"><p class="meta">' + (state.trained ? "Готово" : "10 минут") + '</p><h2>2. Одна задача и разбор</h2>' +
+      '<p>Решите одну задачу в тренажёре. После проверки откроется решение — это и есть разбор.</p>' +
+      '<a class="btn' + (state.trained ? "" : " primary") + '" href="#/trainer/analytics">' +
+      (state.trained ? "Решить ещё одну" : "Решить задачу") + '</a></section>' +
+      '</div>' +
+      (complete ? '<div class="card"><p class="verdict ok" role="status">Первый шаг сделан</p>' +
+        '<h2>Что дальше</h2><p>Вы прочитали вводную главу и решили задачу. Теперь можно выбрать маршрут или продолжить учебник.</p>' +
+        '<div class="btn-row"><a class="btn primary" href="#/path">Выбрать маршрут</a>' +
+        '<a class="btn" href="#/textbook">Открыть учебник</a></div></div>' : '') +
+      '<div class="note"><b>Что дальше</b>Если зашло, откройте <a href="#/path">маршрут обучения</a> или <a href="#/textbook">учебник</a>. Прогресс сохраняется в браузере.</div>';
+  }
+
+  window.HOME_PAGE = { page: home, start: start };
 })();

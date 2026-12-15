@@ -12,8 +12,48 @@
       .trim();
   }
 
+  function normalize(s) {
+    return String(s).toLowerCase().replace(/ё/g, "е").replace(/[–—]/g, "-");
+  }
+
+  var ALIASES = {
+    "p-value": ["p-значение", "pvalue", "p значение"],
+    "p-значение": ["p-value", "pvalue", "p значение"],
+    "pvalue": ["p-value", "p-значение"],
+    "a/b": ["ab", "эксперимент", "сплит"],
+    "ab": ["a/b", "эксперимент"],
+    "retention": ["удержание"],
+    "удержание": ["retention"],
+    "churn": ["отток"],
+    "отток": ["churn"],
+    "ltv": ["пожизненная ценность"],
+    "cac": ["стоимость привлечения"],
+    "roas": ["окупаемость рекламы"],
+    "mde": ["минимальный детектируемый эффект"],
+    "srm": ["несогласованность долей"],
+    "join": ["соединение"],
+    "window": ["оконные"],
+    "оконные": ["window"],
+    "байес": ["bayes", "байесовский"],
+    "bayes": ["байес"],
+    "регрессия": ["regression"],
+    "regression": ["регрессия"],
+    "корреляция": ["correlation"],
+    "correlation": ["корреляция"],
+    "дисперсия": ["variance"],
+    "variance": ["дисперсия"],
+    "выборка": ["sample", "sampling"],
+    "sample": ["выборка"],
+    "конверсия": ["conversion"],
+    "conversion": ["конверсия"],
+    "мощность": ["power"],
+    "power": ["мощность"],
+    "кластеризация": ["clustering"],
+    "clustering": ["кластеризация"]
+  };
+
   function snippet(text, words) {
-    var low = text.toLowerCase(), pos = -1;
+    var low = normalize(text), pos = -1;
     for (var i = 0; i < words.length; i++) {
       pos = low.indexOf(words[i]);
       if (pos >= 0) break;
@@ -58,21 +98,30 @@
     },
 
     find: function (index, query) {
-      var q = String(query).trim().toLowerCase();
+      var q = normalize(query).trim();
       if (q.length < 2) return [];
       var words = q.split(/\s+/).filter(Boolean);
+      var snippetWords = [];
+      words.forEach(function (w) {
+        snippetWords.push(w);
+        (ALIASES[w] || []).forEach(function (a) { if (snippetWords.indexOf(a) < 0) snippetWords.push(a); });
+      });
       var res = [];
 
       index.forEach(function (e) {
-        var title = e.title.toLowerCase(), text = e.text.toLowerCase();
+        var title = normalize(e.title), text = normalize(e.text);
         var score = 0;
         for (var i = 0; i < words.length; i++) {
-          var w = words[i];
-          var inTitle = title.indexOf(w) >= 0, inText = text.indexOf(w) >= 0;
+          var variants = [words[i]].concat(ALIASES[words[i]] || []);
+          var inTitle = false, inText = false;
+          for (var j = 0; j < variants.length; j++) {
+            if (title.indexOf(variants[j]) >= 0) inTitle = true;
+            if (text.indexOf(variants[j]) >= 0) inText = true;
+          }
           if (!inTitle && !inText) return;
           score += (inTitle ? 5 : 0) + (inText ? 1 : 0);
         }
-        res.push({ entry: e, score: score, snippet: snippet(e.text, words) });
+        res.push({ entry: e, score: score, snippet: snippet(e.text, snippetWords) });
       });
 
       res.sort(function (a, b) { return b.score - a.score; });

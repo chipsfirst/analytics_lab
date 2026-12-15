@@ -7,6 +7,138 @@
   var keyHandler = null;
   var tocObserver = null;
 
+  var LAZY = {
+    glossary: {
+      ready: function () { return !!(window.GLOSSARY && window.GLOSSARY_PAGE); },
+      files: ["js/core/glossary.js", "js/features/glossary-page.js"]
+    },
+    search: {
+      ready: function () { return !!window.GLOSSARY; },
+      files: ["js/core/glossary.js"]
+    },
+    cards: {
+      ready: function () { return !!(window.CARDS && window.GLOSSARY); },
+      files: ["js/core/glossary.js", "js/features/cards.js"]
+    },
+    trainers: {
+      ready: function () { return !!window.TRAINERS; },
+      files: [
+        "js/features/trainers-core.js", "js/features/trainers-analytics.js",
+        "js/features/trainers-foundation.js", "js/features/trainers-models.js",
+        "js/features/trainers-practice.js", "js/features/trainers-ai.js",
+        "js/features/trainers-marketing.js", "js/features/trainers-simulation.js",
+        "js/features/trainers.js"
+      ]
+    },
+    games: {
+      ready: function () { return !!window.GAMES; },
+      files: ["js/features/games-core.js", "js/features/games-views.js", "js/features/games.js"]
+    },
+    demos: {
+      ready: function () { return !!window.DEMOS; },
+      files: ["js/features/demos-core.js", "js/features/demos-views.js", "js/features/demos.js"]
+    },
+    sandbox: {
+      ready: function () { return !!(window.SANDBOX && window.initSqlJs); },
+      files: ["vendor/sql-wasm.js", "js/sandboxes/sql.js"]
+    },
+    pysandbox: {
+      ready: function () { return !!window.PYSANDBOX; },
+      files: ["js/sandboxes/python.js"]
+    },
+    dashboard: {
+      ready: function () { return !!(window.DASHBOARD_BUILDER && window.PYSANDBOX); },
+      files: ["js/sandboxes/python.js", "js/features/dashboard-builder.js"]
+    },
+    pandas: {
+      ready: function () { return !!(window.PANDAS_CASE && window.PYSANDBOX); },
+      files: ["js/sandboxes/python.js", "js/features/pandas-case.js"]
+    },
+    projects: {
+      ready: function () { return !!window.PROJECTS; },
+      files: ["js/features/projects.js"]
+    },
+    dbt: {
+      ready: function () { return !!window.DBT_PROJECT; },
+      files: ["js/features/dbt-project.js"]
+    },
+    datalab: {
+      ready: function () { return !!window.DATALAB; },
+      files: ["js/features/datalab.js"]
+    },
+    prompt: {
+      ready: function () { return !!window.PROMPT_LAB; },
+      files: ["js/features/prompt-lab.js"]
+    },
+    calc: {
+      ready: function () { return !!window.CALC; },
+      files: ["js/features/calc.js"]
+    },
+    exams: {
+      ready: function () { return !!window.EXAMS; },
+      files: ["js/features/exams.js"]
+    }
+  };
+
+  var loadedScripts = {};
+  var loadingScripts = {};
+  var failedScripts = {};
+
+  function loadOne(src, cb) {
+    if (loadedScripts[src]) return cb(true);
+    if (failedScripts[src]) return cb(false);
+    if (loadingScripts[src]) { loadingScripts[src].push(cb); return; }
+    loadingScripts[src] = [cb];
+    var s = document.createElement("script");
+    s.src = src;
+    s.async = false;
+    s.onload = function () {
+      loadedScripts[src] = true;
+      var cbs = loadingScripts[src] || [];
+      delete loadingScripts[src];
+      cbs.forEach(function (fn) { fn(true); });
+    };
+    s.onerror = function () {
+      failedScripts[src] = true;
+      var cbs = loadingScripts[src] || [];
+      delete loadingScripts[src];
+      cbs.forEach(function (fn) { fn(false); });
+    };
+    document.head.appendChild(s);
+  }
+
+  function loadFiles(files, done) {
+    var i = 0;
+    function next(ok) {
+      if (!ok) return done(false);
+      if (i >= files.length) return done(true);
+      loadOne(files[i++], next);
+    }
+    next(true);
+  }
+
+  function lazyGroupFor(p) {
+    var seg = p[0];
+    if (!seg) return null;
+    if (seg === "theory" || seg === "glossary") return LAZY.glossary;
+    if (seg === "search") return LAZY.search;
+    if (seg === "cards") return LAZY.cards;
+    if (seg === "trainer") return LAZY.trainers;
+    if (seg === "games") return LAZY.games;
+    if (seg === "demos") return LAZY.demos;
+    if (seg === "sandbox") return LAZY.sandbox;
+    if (seg === "pysandbox") return LAZY.pysandbox;
+    if (seg === "dashboard") return LAZY.dashboard;
+    if (seg === "pandas-case" || seg === "pandas-lab") return LAZY.pandas;
+    if (seg === "project" || seg === "capstone" || seg === "marketing-project" || seg === "open-project") return LAZY.projects;
+    if (seg === "dbt-project") return LAZY.dbt;
+    if (seg === "datalab") return LAZY.datalab;
+    if (seg === "prompt-lab") return LAZY.prompt;
+    if (seg === "calc") return LAZY.calc;
+    if (seg === "bi-exam" || seg === "analyst-exam" || seg === "data-exam" || seg === "python-exam") return LAZY.exams;
+    return null;
+  }
+
   // один обработчик клавиатуры на всю страницу: тесты меняют карточку целиком
   function setKeys(fn) {
     if (keyHandler) document.removeEventListener("keydown", keyHandler);
@@ -136,6 +268,11 @@
           : cur.indexOf(n[0]) === 0;
       return '<a href="' + n[0] + '"' + (active ? ' class="active" aria-current="page"' : "") + ">" + n[1] + "</a>";
     }).join("");
+  }
+
+  function focusMain() {
+    if (!app) return;
+    try { app.focus({ preventScroll: true }); } catch (e) { app.focus(); }
   }
 
   function progressLine(id) {
@@ -332,6 +469,7 @@
     var seg = p[0], id = p[1];
 
     if (!seg) return { html: window.HOME_PAGE.page() };
+    if (seg === "start") return { html: window.HOME_PAGE.start() };
 
     if (seg === "textbook") return { html: textbookPage() };
     if (seg === "theory") {
@@ -389,31 +527,78 @@
     return { html: '<h1>Страница не найдена</h1><p><a href="#/">На главную</a></p>' };
   }
 
+  function pageTitle(p) {
+    var seg = p[0], id = p[1], base = "Лаборатория аналитики";
+    if (!seg) return base + " — практикум по аналитике данных";
+    if (seg === "start") return "Начать с нуля · 15 минут — " + base;
+    if (seg === "theory" && id && window.TOPICS[id]) {
+      var t = window.TOPICS[id], ch = p[2] !== undefined && t.chapters[Number(p[2])];
+      return t.title + (ch ? " — " + ch.title : "") + " — теория — " + base;
+    }
+    if (seg === "quiz" && id && window.TOPICS[id]) return window.TOPICS[id].title + " — тест — " + base;
+    if (seg === "trainer" && id && window.TOPICS[id]) return window.TOPICS[id].title + " — тренажёры — " + base;
+    if (seg === "games" && id && window.GAMES && window.GAMES[id]) return window.GAMES[id].title + " — " + base;
+    if (seg === "demos" && id && window.DEMOS && window.DEMOS[id]) return window.DEMOS[id].title + " — " + base;
+    var titles = {
+      textbook: "Учебник", tools: "Инструменты", games: "Игры", demos: "Демонстрации",
+      glossary: "Словарь", calc: "Калькуляторы аналитика", sandbox: "SQL-песочница",
+      pysandbox: "Python-песочница", path: "Маршруты обучения", search: "Поиск",
+      cheatsheet: "Шпаргалка", offline: "Офлайн-версия", project: "Сквозной проект",
+      capstone: "Большой проект: розница", "marketing-project": "Маркетинговый проект",
+      "open-project": "Открытый проект: подписка", "pandas-case": "Pandas-кейс",
+      "pandas-lab": "Pandas-лаборатория", "dbt-project": "dbt-проект", datalab: "DataLab",
+      cases: "Кейсы", "prompt-lab": "Тренажёр промптов", cards: "Карточки",
+      progress: "Прогресс", review: "Повторение", achievements: "Достижения",
+      session: "30 минут", skills: "Навыки", "bi-exam": "Сертификация BI",
+      "analyst-exam": "Сертификация аналитика", "data-exam": "Сертификация: SQL и данные",
+      "python-exam": "Сертификация: Python и модели", notebook: "Блокнот",
+      changelog: "Что нового", dashboard: "Конструктор дашборда"
+    };
+    return titles[seg] ? titles[seg] + " — " + base : base;
+  }
+
   function render() {
     if (cleanup) { try { cleanup(); } catch (e) {} cleanup = null; }
     drawProgressPanel();
     if (window.SESSION) window.SESSION.drawDock();
     setKeys(null);
     var p = path();
+    var lazy = lazyGroupFor(p);
+    if (lazy && !lazy.ready()) {
+      var pending = lazy.files.filter(function (src) { return !loadedScripts[src] && !failedScripts[src]; });
+      if (!pending.length) {
+        app.innerHTML = '<div class="card"><p class="verdict bad" role="status">Не удалось загрузить модуль. Обновите страницу.</p></div>';
+        return;
+      }
+      loadFiles(lazy.files, function (ok) {
+        if (ok) render();
+        else app.innerHTML = '<div class="card"><p class="verdict bad" role="status">Не удалось загрузить модуль. Проверьте соединение и обновите страницу.</p></div>';
+      });
+      return;
+    }
     renderNav();
     if (window.ACHIEVEMENTS) window.ACHIEVEMENTS.checkAndToast();
     window.scrollTo(0, 0);
 
     var r = routeFor(p);
+    document.title = pageTitle(p);
 
     if (r.quiz) {
       window.QUIZ_PAGE.show(r.quiz);
+      focusMain();
       return;
     }
 
     if (r.trainer) {
       window.TRAINER_PAGE.show(r.trainer);
+      focusMain();
       return;
     }
 
     if (r.mount) {
       var mounted = r.mount();
       if (typeof mounted === "function") cleanup = mounted;
+      focusMain();
       return mounted;
     }
 
@@ -464,6 +649,7 @@
         });
       }
       if (after) after();
+      focusMain();
     }
   }
 
@@ -483,7 +669,8 @@
     app.scrollIntoView();
   });
 
-  var themeBtn = document.getElementById("themeBtn");  if (themeBtn) {
+  var themeBtn = document.getElementById("themeBtn");
+  if (themeBtn) {
     var drawTheme = function () {
       var dark = document.documentElement.dataset.theme === "dark";
       themeBtn.setAttribute("aria-label", dark ? "Светлая тема" : "Тёмная тема");
@@ -509,6 +696,7 @@
     var el = document.createElement("div");
     el.id = "swToast";
     el.className = "sw-toast";
+    el.setAttribute("aria-live", "polite");
     el.innerHTML = "<span>Доступна новая версия</span>" +
       '<button class="btn small" id="swReload" type="button">Обновить</button>';
     document.body.appendChild(el);

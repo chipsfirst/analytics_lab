@@ -20,6 +20,7 @@ require("./js/features/dbt-project.js");
 require("./js/features/games-core.js");
 require("./js/features/games-views.js");
 require("./js/features/games.js");
+require("./js/features/home-page.js");
 require("./js/core/progress.js");
 require("./js/core/sources.js");
 require("./js/core/achievements.js");
@@ -246,6 +247,49 @@ ok(mdeImpossible && mdeImpossible.ok === false && mdeImpossible.required === 8,
 var mdeNormal = window.CALC.mdeSolve(0.10, 4000, 0.8, 0.05);
 ok(mdeNormal && mdeNormal.ok && mdeNormal.d > 0.019 && mdeNormal.d < 0.020,
   "MDE 10%/4000: " + JSON.stringify(mdeNormal));
+ok(window.CALC.wilson(0, 0) === null && window.CALC.wilson(-1, 10) === null && window.CALC.wilson(11, 10) === null,
+  "Уилсон: некорректные входы должны возвращать null");
+ok(window.CALC.mdeSolve(0.5, 0, 0.8, 0.05) === null, "MDE: нулевая выборка должна возвращать null");
+var ab11 = window.CALC.twoPropP(400, 4000, 440, 4000);
+ok(ab11 && Math.abs(ab11.z - 1.4588) < 0.01 && Math.abs(ab11.p - 0.1446) < 0.002,
+  "A/B 10%→11%: " + JSON.stringify(ab11));
+var ab12 = window.CALC.twoPropP(400, 4000, 480, 4000);
+ok(ab12 && Math.abs(ab12.z - 2.8586) < 0.01 && Math.abs(ab12.p - 0.00426) < 0.001,
+  "A/B 10%→12%: " + JSON.stringify(ab12));
+var abCase = window.CALC.twoPropP(43, 400, 53, 400);
+ok(abCase && Math.abs(abCase.z - 1.088) < 0.01 && Math.abs(abCase.p - 0.277) < 0.01,
+  "A/B кейс 43/400→53/400: " + JSON.stringify(abCase));
+var abHtml = window.TOPICS.analytics.chapters[2].html;
+ok(abHtml.indexOf("p ≈ 0,145") >= 0 && abHtml.indexOf("p ≈ 0,0043") >= 0,
+  "A/B: числовой пример в главе не согласован с расчётом");
+var abCaseHtml = window.TOPICS.analytics.chapters[7].html;
+ok(abCaseHtml.indexOf("p ≈ 0,28") >= 0 && abCaseHtml.indexOf("p ≈ 0,30") < 0,
+  "A/B-кейс: числовой пример в главе не согласован с расчётом");
+var st1 = window.CALC.twoPropP(48, 400, 64, 400);
+ok(st1 && Math.abs(st1.z - 1.630) < 0.01 && Math.abs(st1.p - 0.103) < 0.005,
+  "Статистика 48/400→64/400: " + JSON.stringify(st1));
+var st2 = window.CALC.twoPropP(24000, 1200000, 24480, 1200000);
+ok(st2 && Math.abs(st2.z - 2.202) < 0.01 && Math.abs(st2.p - 0.0276) < 0.001,
+  "Статистика 2,00%→2,04%: " + JSON.stringify(st2));
+var stHtml = window.TOPICS.statistics.chapters[14].html;
+ok(stHtml.indexOf("z ≈ 1,63") >= 0 && stHtml.indexOf("p ≈ 0,10") >= 0,
+  "Статистика: пример 48/400→64/400 не согласован с расчётом");
+ok(window.HOME_PAGE && typeof window.HOME_PAGE.start === "function", "главная: нет стартового сценария");
+var startHtml = window.HOME_PAGE ? window.HOME_PAGE.start() : "";
+ok(startHtml.indexOf("Начать с нуля · 15 минут") >= 0 &&
+  startHtml.indexOf("#/theory/analytics/0") >= 0 &&
+  startHtml.indexOf("#/trainer/analytics") >= 0,
+  "главная: стартовый сценарий неполный");
+var oldIsRead = window.PROGRESS.isRead;
+var oldLearning = window.LEARNING;
+if (!window.LEARNING) window.LEARNING = {};
+var oldRecent = window.LEARNING.recent;
+window.PROGRESS.isRead = function (id, i) { return id === "analytics" && i === 0; };
+window.LEARNING.recent = function () { return [{ type: "trainer", topic: "analytics" }]; };
+var startDoneHtml = window.HOME_PAGE.start();
+window.PROGRESS.isRead = oldIsRead;
+window.LEARNING = oldLearning;
+ok(startDoneHtml.indexOf("Первый шаг сделан") >= 0, "главная: не показан итог стартового сценария");
 
 // --- поиск и deep links ---
 ok(typeof window.SEARCH === "object", "SEARCH не загрузился");
@@ -268,6 +312,14 @@ if (window.SEARCH) {
   ok(windows.some(function (h) { return h.entry.href === "#/theory/sql/7"; }), "глава про оконные функции не найдена");
   ok(window.SEARCH.find(index, "б").length === 0, "запрос из одного символа должен отбрасываться");
   ok(window.SEARCH.find(index, "ъъъъъ").length === 0, "мусорный запрос что-то нашёл");
+  var synIndex = [
+    { title: "p-значение", text: "объяснение p-значение", href: "#" },
+    { title: "Надёжность", text: "надёжность системы", href: "#" },
+    { title: "A/B-тест", text: "эксперимент и сплит", href: "#" }
+  ];
+  ok(window.SEARCH.find(synIndex, "p-value").length === 1, "поиск: p-value не находит p-значение");
+  ok(window.SEARCH.find(synIndex, "надежность").length === 1, "поиск: ё/е не нормализуются");
+  ok(window.SEARCH.find(synIndex, "ab").length === 1, "поиск: ab не находит A/B-тест");
 }
 
 // --- демо и песочница ---
