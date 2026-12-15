@@ -39,8 +39,8 @@
   var TASKS = [
     { title: "Сумма всех заказов", prompt: "Посчитайте сумму amount по всем заказам одним числом.",
       sql: "SELECT SUM(amount) AS total FROM orders;" },
-    { title: "Города с несколькими заказами", prompt: "Выведите city и число заказов только для городов, где заказов больше одного.",
-      sql: "SELECT u.city, COUNT(*) AS orders FROM orders o JOIN users u ON u.id = o.user_id GROUP BY u.city HAVING COUNT(*) > 1 ORDER BY u.city;" },
+    { title: "Города с несколькими заказами", prompt: "Выведите city и число заказов только для городов, где заказов больше одного, в алфавитном порядке городов.",
+      sql: "SELECT u.city, COUNT(*) AS orders FROM orders o JOIN users u ON u.id = o.user_id GROUP BY u.city HAVING COUNT(*) > 1 ORDER BY u.city;", ordered: true },
     { title: "Средний чек со скидкой", prompt: "Посчитайте средний amount по заказам, где discount не NULL.",
       sql: "SELECT ROUND(AVG(amount), 2) AS avg_amount FROM orders WHERE discount IS NOT NULL;" },
     { title: "Пользователи без заказов", prompt: "Выведите имена пользователей, у которых нет ни одного заказа.",
@@ -75,7 +75,21 @@
       (res.values.length > 200 ? " (показаны первые 200)" : "") + "</p>";
   }
 
+  function normalizeResult(res, ordered) {
+    var rows = (res[0] ? res[0].values : []).map(function (r) {
+      return r.map(function (v) { return typeof v === "number" ? Math.round(v * 100) / 100 : v; });
+    });
+    if (!ordered) {
+      rows.sort(function (a, b) {
+        var x = JSON.stringify(a), y = JSON.stringify(b);
+        return x < y ? -1 : x > y ? 1 : 0;
+      });
+    }
+    return JSON.stringify(rows);
+  }
+
   window.SANDBOX = {
+    normalize: normalizeResult,
     mount: function (root) {
       root.innerHTML =
         '<div class="card">' +
@@ -95,7 +109,7 @@
         TASKS.map(function (t, i) { return '<option value="' + i + '">' + esc(t.title) + "</option>"; }).join("") +
         "</select>" +
         '<p id="sTaskPrompt" class="meta">Выберите задачу, напишите запрос и нажмите «Проверить задачу».</p>' +
-        '<button class="btn" id="sCheck">Проверить задачу</button>' +
+        '<button class="btn" id="sCheck" disabled>Проверить задачу</button>' +
         '<div id="sTaskOut" aria-live="polite"></div></div>' +
         "</div>";
 
@@ -162,13 +176,17 @@
       var taskPrompt = document.getElementById("sTaskPrompt");
       var taskOut = document.getElementById("sTaskOut");
       var checkBtn = document.getElementById("sCheck");
+      function selectedTask() {
+        return taskSel.value === "" ? null : TASKS[Number(taskSel.value)];
+      }
       taskSel.addEventListener("change", function () {
-        var t = TASKS[Number(taskSel.value)];
+        var t = selectedTask();
         taskPrompt.textContent = t ? t.prompt : "Выберите задачу, напишите запрос и нажмите «Проверить задачу».";
         taskOut.innerHTML = "";
+        checkBtn.disabled = !t;
       });
       checkBtn.addEventListener("click", function () {
-        var t = TASKS[Number(taskSel.value)];
+        var t = selectedTask();
         if (!t) { taskOut.innerHTML = '<p class="verdict bad">Сначала выберите задачу.</p>'; return; }
         var sql = ta.value.trim();
         if (!sql) { taskOut.innerHTML = '<p class="verdict bad">Напишите запрос.</p>'; return; }
@@ -176,14 +194,7 @@
           try {
             var got = db.exec(sql);
             var want = db.exec(t.sql);
-            function norm(res) {
-              var rows = (res[0] ? res[0].values : []).map(function (r) {
-                return r.map(function (v) { return typeof v === "number" ? Math.round(v * 100) / 100 : v; });
-              });
-              rows.sort(function (a, b) { return JSON.stringify(a) < JSON.stringify(b) ? -1 : 1; });
-              return JSON.stringify(rows);
-            }
-            if (norm(got) === norm(want)) {
+            if (normalizeResult(got, t.ordered) === normalizeResult(want, t.ordered)) {
               taskOut.innerHTML = '<p class="verdict ok" role="status">Верно. Задача решена.</p>';
             } else {
               taskOut.innerHTML = '<p class="verdict bad" role="status">Пока не совпало. Проверьте фильтры, группировку и сортировку.</p>';

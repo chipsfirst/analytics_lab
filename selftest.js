@@ -29,6 +29,7 @@ require("./js/core/search.js");
 require("./js/features/demos-core.js");
 require("./js/features/demos-views.js");
 require("./js/features/demos.js");
+require("./js/features/calc.js");
 require("./js/sandboxes/sql.js");
 require("./js/sandboxes/python.js");
 require("./js/core/tracks.js");
@@ -227,9 +228,32 @@ if (window.PROGRESS) {
   window.PROGRESS.clear();
 }
 
+// --- калькуляторы ---
+ok(window.CALC && typeof window.CALC.wilson === "function" && typeof window.CALC.mdeSolve === "function",
+  "CALC: расчётные функции не экспортированы");
+var w0 = window.CALC.wilson(0, 10);
+ok(w0 && Math.abs(w0.lo) < 1e-12 && Math.abs(w0.hi - 0.2775) < 0.001,
+  "Уилсон 0/10: " + JSON.stringify(w0));
+var w10 = window.CALC.wilson(10, 10);
+ok(w10 && Math.abs(w10.lo - 0.7225) < 0.001 && Math.abs(w10.hi - 1) < 1e-9,
+  "Уилсон 10/10: " + JSON.stringify(w10));
+var w120 = window.CALC.wilson(120, 1000);
+ok(w120 && w120.lo > 0.09 && w120.lo < 0.11 && w120.hi > 0.13 && w120.hi < 0.15,
+  "Уилсон 120/1000: " + JSON.stringify(w120));
+var mdeImpossible = window.CALC.mdeSolve(0.5, 1, 0.8, 0.05);
+ok(mdeImpossible && mdeImpossible.ok === false && mdeImpossible.required === 8,
+  "MDE 50%/n=1 должен быть недостижим");
+var mdeNormal = window.CALC.mdeSolve(0.10, 4000, 0.8, 0.05);
+ok(mdeNormal && mdeNormal.ok && mdeNormal.d > 0.019 && mdeNormal.d < 0.020,
+  "MDE 10%/4000: " + JSON.stringify(mdeNormal));
+
 // --- поиск и deep links ---
 ok(typeof window.SEARCH === "object", "SEARCH не загрузился");
 if (window.SEARCH) {
+  var badQuery = window.SEARCH.decode("%D0");
+  ok(badQuery && badQuery.bad === true && badQuery.text === "%D0", "поиск: обрезанный URI должен обрабатываться без ошибки");
+  var goodQuery = window.SEARCH.decode("%D0%91");
+  ok(goodQuery && goodQuery.bad === false && goodQuery.text === "Б", "поиск: корректный URI должен декодироваться");
   var index = window.SEARCH.index(window.TOPICS);
   ok(index.length > 25, "индекс слишком мал: " + index.length);
   ok(index.every(function (e) { return /^#\/(theory\/[a-z]+\/\d+|quiz\/[a-z]+|glossary\/[a-z0-9-]+)$/.test(e.href); }),
@@ -267,6 +291,13 @@ var dashAvg = window.DASHBOARD_BUILDER.buildModel(dashRows, { dim: "city", metri
 ok(dashAvg.total === 60, "конструктор: неверное среднее");
 ok(window.DASHBOARD_BUILDER.parseCsv("a,b\n1,2\n")[0].b === "2", "конструктор: CSV не разобран");
 ok(typeof window.SANDBOX === "object" && typeof window.SANDBOX.mount === "function", "SANDBOX не загрузился");
+ok(typeof window.SANDBOX.normalize === "function", "SANDBOX: нет нормализации результата");
+var sandboxRowsA = [{ values: [["Москва", 2], ["Казань", 3]] }];
+var sandboxRowsB = [{ values: [["Казань", 3], ["Москва", 2]] }];
+ok(window.SANDBOX.normalize(sandboxRowsA, false) === window.SANDBOX.normalize(sandboxRowsB, false),
+  "SANDBOX: без сортировки порядок строк не должен влиять");
+ok(window.SANDBOX.normalize(sandboxRowsA, true) !== window.SANDBOX.normalize(sandboxRowsB, true),
+  "SANDBOX: при требуемой сортировке порядок строк должен влиять");
 ok(typeof window.PYSANDBOX === "object" && typeof window.PYSANDBOX.mount === "function", "PYSANDBOX не загрузился");
 
 // --- датасеты: проверяем только в Node, браузерный прогон их пропускает ---

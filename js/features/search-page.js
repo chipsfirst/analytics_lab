@@ -18,16 +18,18 @@
 
   function searchPage(query) {
     if (!searchIndex) searchIndex = window.SEARCH.index(window.TOPICS);
+    var decoded = window.SEARCH.decode(query);
     return "<h1>Поиск</h1><p class=\"lead\">Ищет по главам и вопросам тестов всех разделов.</p>" +
       '<div class="search-row"><label class="sr-only" for="q">Поисковый запрос</label>' +
       '<input type="search" id="q" placeholder="Например: Байес, JOIN, дисперсия" autocomplete="off" value="' +
-      LAB.esc(query || "") + '"></div><div id="results" class="search-results"></div>';
+      LAB.esc(decoded.text) + '"></div><div id="results" class="search-results"></div>';
   }
 
   function bindSearch(query) {
     var input = document.getElementById("q");
     var box = document.getElementById("results");
-    var initial = query ? decodeURIComponent(query) : "";
+    var decoded = window.SEARCH.decode(query);
+    var initial = decoded.text;
 
     function draw(q) {
       if (!q || q.trim().length < 2) {
@@ -57,7 +59,11 @@
       history.replaceState(null, "", input.value.trim() ? "#/search/" + encodeURIComponent(input.value.trim()) : "#/search");
       draw(input.value);
     });
-    draw(initial);
+    if (decoded.bad) {
+      box.innerHTML = '<p class="verdict bad" role="status">Ссылка содержит некорректный запрос. Введите запрос в поле поиска.</p>';
+    } else {
+      draw(initial);
+    }
     input.focus();
   }
 

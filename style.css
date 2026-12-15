@@ -543,8 +543,8 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); }
 .figure figcaption { margin-top: 6px; font-size: 12px; color: var(--muted); }
 .figure text { font-family: var(--mono); }
 .gloss-group h2 { margin-top: 26px; }
-.task-box { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); display: grid; gap: 8px; }
-.task-box select { padding: 7px 9px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); font: inherit; }
+.task-box { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); display: grid; gap: 8px; min-width: 0; }
+.task-box select { width: 100%; max-width: 100%; min-width: 0; padding: 7px 9px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); font: inherit; }
 .project-stage { border: 1px solid var(--line); border-radius: 10px; padding: 12px 16px; margin: 12px 0; background: var(--panel); }
 .project-stage.done { border-color: var(--ok); }
 .project-stage h2 { margin-top: 0; }

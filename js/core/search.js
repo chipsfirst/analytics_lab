@@ -23,7 +23,14 @@
     return (start > 0 ? "…" : "") + text.slice(start, start + 170).trim() + (start + 170 < text.length ? "…" : "");
   }
 
+  function decodeQuery(q) {
+    if (!q) return { text: "", bad: false };
+    try { return { text: decodeURIComponent(q), bad: false }; }
+    catch (e) { return { text: q, bad: true }; }
+  }
+
   window.SEARCH = {
+    decode: decodeQuery,
     index: function (topics) {
       var out = [];
       Object.keys(topics).forEach(function (id) {

@@ -1,6 +1,57 @@
 // Калькуляторы аналитика.
 (function () {
   "use strict";
+  var Z95 = 1.959964;
+  function normInv(p) {
+    if (!(p > 0 && p < 1)) return NaN;
+    var a = [-39.69683028665376, 220.9460984245205, -275.9285104469687, 138.357751867269, -30.66479806614716, 2.506628277459239];
+    var b = [-54.47609879822406, 161.5858368580409, -155.6989798598866, 66.80131188771972, -13.28068155288572];
+    var c = [-0.007784894002430293, -0.3223964580411365, -2.400758277161838, -2.549732539343734, 4.374664141464968, 2.938163982698783];
+    var d = [0.007784695709041462, 0.3224671290700398, 2.445134137142996, 3.754408661907416];
+    var plow = 0.02425, phigh = 1 - plow, q, r;
+    if (p < plow) {
+      q = Math.sqrt(-2 * Math.log(p));
+      return (((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5]) /
+        ((((d[0] * q + d[1]) * q + d[2]) * q + d[3]) * q + 1);
+    }
+    if (p > phigh) {
+      q = Math.sqrt(-2 * Math.log(1 - p));
+      return -(((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5]) /
+        ((((d[0] * q + d[1]) * q + d[2]) * q + d[3]) * q + 1);
+    }
+    q = p - 0.5; r = q * q;
+    return (((((a[0] * r + a[1]) * r + a[2]) * r + a[3]) * r + a[4]) * r + a[5]) * q /
+      (((((b[0] * r + b[1]) * r + b[2]) * r + b[3]) * r + b[4]) * r + 1);
+  }
+  function zAlpha(a) { return normInv(1 - a / 2); }
+  function zPower(p) { return normInv(p); }
+  function size(p1, p2, power, alpha) {
+    var za = zAlpha(alpha), zp = zPower(power), d = Math.abs(p2 - p1);
+    if (!(p1 > 0 && p1 < 1 && p2 > 0 && p2 < 1) || d < 0.000001) return null;
+    return Math.ceil(Math.pow(za + zp, 2) * (p1 * (1 - p1) + p2 * (1 - p2)) / (d * d));
+  }
+  function wilson(c, n, z) {
+    if (!(n > 0) || !(c >= 0 && c <= n)) return null;
+    z = z || Z95;
+    var p = c / n, z2 = z * z, denom = 1 + z2 / n;
+    var center = (p + z2 / (2 * n)) / denom;
+    var half = z * Math.sqrt(p * (1 - p) / n + z2 / (4 * n * n)) / denom;
+    return { p: p, lo: Math.max(0, center - half), hi: Math.min(1, center + half) };
+  }
+  function mdeSolve(p1, n, power, alpha) {
+    if (!(p1 > 0 && p1 < 1) || !(n > 0) || !(power > 0 && power < 1) || !(alpha > 0 && alpha < 1)) return null;
+    var za = zAlpha(alpha), zp = zPower(power), maxD = 1 - p1;
+    var reqMax = Math.pow(za + zp, 2) * (p1 * (1 - p1)) / (maxD * maxD);
+    if (reqMax > n) return { ok: false, required: Math.ceil(reqMax) };
+    var lo = 0, hi = maxD;
+    for (var i = 0; i < 60; i++) {
+      var mid = (lo + hi) / 2, p2 = p1 + mid;
+      var req = Math.pow(za + zp, 2) * (p1 * (1 - p1) + p2 * (1 - p2)) / (mid * mid);
+      if (req > n) lo = mid; else hi = mid;
+    }
+    var d = (lo + hi) / 2;
+    return { ok: true, d: d, p2: p1 + d };
+  }
   function calcPage() {
     function field(id, label, value, step) {
       return '<label>' + label + '<input id="' + id + '" type="number" inputmode="decimal" step="' + (step || "any") + '" value="' + value + '"></label>';
@@ -51,34 +102,6 @@
     function fmt(n, digits) {
       return Number(n).toLocaleString("ru-RU", { maximumFractionDigits: digits == null ? 0 : digits });
     }
-    function normInv(p) {
-      if (!(p > 0 && p < 1)) return NaN;
-      var a = [-39.69683028665376, 220.9460984245205, -275.9285104469687, 138.357751867269, -30.66479806614716, 2.506628277459239];
-      var b = [-54.47609879822406, 161.5858368580409, -155.6989798598866, 66.80131188771972, -13.28068155288572];
-      var c = [-0.007784894002430293, -0.3223964580411365, -2.400758277161838, -2.549732539343734, 4.374664141464968, 2.938163982698783];
-      var d = [0.007784695709041462, 0.3224671290700398, 2.445134137142996, 3.754408661907416];
-      var plow = 0.02425, phigh = 1 - plow, q, r;
-      if (p < plow) {
-        q = Math.sqrt(-2 * Math.log(p));
-        return (((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5]) /
-          ((((d[0] * q + d[1]) * q + d[2]) * q + d[3]) * q + 1);
-      }
-      if (p > phigh) {
-        q = Math.sqrt(-2 * Math.log(1 - p));
-        return -(((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5]) /
-          ((((d[0] * q + d[1]) * q + d[2]) * q + d[3]) * q + 1);
-      }
-      q = p - 0.5; r = q * q;
-      return (((((a[0] * r + a[1]) * r + a[2]) * r + a[3]) * r + a[4]) * r + a[5]) * q /
-        (((((b[0] * r + b[1]) * r + b[2]) * r + b[3]) * r + b[4]) * r + 1);
-    }
-    function zAlpha(a) { return normInv(1 - a / 2); }
-    function zPower(p) { return normInv(p); }
-    function size(p1, p2, power, alpha) {
-      var za = zAlpha(alpha), zp = zPower(power), d = Math.abs(p2 - p1);
-      if (!(p1 > 0 && p1 < 1 && p2 > 0 && p2 < 1) || d < 0.000001) return null;
-      return Math.ceil(Math.pow(za + zp, 2) * (p1 * (1 - p1) + p2 * (1 - p2)) / (d * d));
-    }
     function sample() {
       var p1 = num("csP1") / 100, p2 = num("csP2") / 100;
       var power = num("csPower"), alpha = num("csAlpha");
@@ -98,15 +121,14 @@
         document.getElementById("mdeOut2").textContent = "Мощность и α должны быть между 0 и 1.";
         return;
       }
-      var za = zAlpha(alpha), zp = zPower(power), lo = 0, hi = 1 - p1;
-      for (var i = 0; i < 60; i++) {
-        var mid = (lo + hi) / 2, p2 = p1 + mid;
-        var req = Math.pow(za + zp, 2) * (p1 * (1 - p1) + p2 * (1 - p2)) / (mid * mid);
-        if (req > n) lo = mid; else hi = mid;
+      var got = mdeSolve(p1, n, power, alpha);
+      if (!got.ok) {
+        document.getElementById("mdeOut2").textContent = "При такой выборке заданная мощность недостижима в рамках этого метода: даже для роста до 100% потребуется около " +
+          fmt(got.required) + " наблюдений на группу.";
+        return;
       }
-      var d = (lo + hi) / 2;
-      document.getElementById("mdeOut2").textContent = "При такой выборке тест увидит рост с " +
-        fmt(p1 * 100, 1) + "% примерно до " + fmt((p1 + d) * 100, 1) + "%: эффект от " + fmt(d * 100, 1) + " п.п.";
+      document.getElementById("mdeOut2").textContent = "При такой выборке эффект, обнаружимый с заданной мощностью: рост с " +
+        fmt(p1 * 100, 1) + "% примерно до " + fmt(got.p2 * 100, 1) + "% (эффект " + fmt(got.d * 100, 1) + " п.п.).";
     }
     function duration() {
       var n = num("durN"), traffic = num("durTraffic");
@@ -118,10 +140,9 @@
     function interval() {
       var c = num("ciConv"), n = num("ciVisitors");
       if (!(c >= 0 && n > 0 && c <= n)) { document.getElementById("ciOut").textContent = "Конверсий должно быть от 0 до числа визитов."; return; }
-      var p = c / n, se = Math.sqrt(p * (1 - p) / n), moe = 1.959964 * se;
-      var lo = Math.max(0, p - moe), hi = Math.min(1, p + moe);
-      document.getElementById("ciOut").textContent = "Конверсия " + fmt(p * 100, 1) + "%, 95% ДИ: " +
-        fmt(lo * 100, 1) + "–" + fmt(hi * 100, 1) + "%. Ширина интервала: ±" + fmt(moe * 100, 1) + " п.п.";
+      var w = wilson(c, n, Z95);
+      document.getElementById("ciOut").textContent = "Конверсия " + fmt(w.p * 100, 1) + "%, 95% ДИ (Уилсон): " +
+        fmt(w.lo * 100, 1) + "–" + fmt(w.hi * 100, 1) + "%. Ширина интервала: " + fmt((w.hi - w.lo) * 100, 1) + " п.п.";
     }
     function unit() {
       var arpu = num("ueArpu"), cac = num("ueCac"), churn = num("ueChurn");
@@ -197,5 +218,5 @@
     sample(); mde(); duration(); interval(); unit(); roas(); cpa(); diff(); nps();
   }
 
-  window.CALC = { page: calcPage, bind: bindCalc };
+  window.CALC = { page: calcPage, bind: bindCalc, size: size, wilson: wilson, mdeSolve: mdeSolve };
 })();
